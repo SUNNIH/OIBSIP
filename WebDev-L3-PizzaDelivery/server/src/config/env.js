@@ -23,11 +23,21 @@ const envSchema = z.object({
   CSRF_SECRET: process.env.NODE_ENV === 'test'
     ? z.string().min(32).default('test-csrf-secret-min-32-characters-long-for-testing')
     : z.string().min(32, 'CSRF_SECRET must be at least 32 characters'),
-  EMAIL_HOST: z.string().default('ethereal'),
-  EMAIL_PORT: z.string().regex(/^\d+$/).transform(Number).default('587'),
-  EMAIL_USER: z.string().optional(),
-  EMAIL_PASS: z.string().optional(),
-  EMAIL_FROM: z.string().optional(),
+  // SMTP configuration for local development
+EMAIL_HOST: z.string().default('ethereal'),
+EMAIL_PORT: z.string().regex(/^\d+$/).transform(Number).default('587'),
+EMAIL_USER: z.string().optional(),
+EMAIL_PASS: z.string().optional(),
+
+// Email sender configuration
+EMAIL_FROM: process.env.NODE_ENV === 'production'
+  ? z.string().min(1, 'EMAIL_FROM is required in production')
+  : z.string().optional(),
+
+// Resend HTTPS API configuration
+RESEND_API_KEY: process.env.NODE_ENV === 'production'
+  ? z.string().min(1, 'RESEND_API_KEY is required in production')
+  : z.string().optional(),
   ADMIN_EMAIL: z.string().email().optional(),
   ADMIN_PASSWORD: z.string().min(8).optional(),
   // Razorpay configuration (test mode only)

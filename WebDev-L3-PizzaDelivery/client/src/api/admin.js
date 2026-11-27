@@ -31,8 +31,7 @@ export async function getDashboardStats() {
  */
 export async function getRecentOrders(limit = 10) {
   const validLimit = Math.max(1, Math.min(50, limit));
-  
-  const response = await fetch(`${API_BASE_URL}/api/admin/orders?limit=${validLimit}`, {
+    const response = await fetch(`${API_BASE_URL}/api/admin/orders?limit=${validLimit}`, {
     method: 'GET',
     credentials: 'include',
     headers: {
@@ -337,7 +336,6 @@ export async function getOrderDetails(orderId) {
       'Content-Type': 'application/json'
     }
   });
-
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'Failed to fetch order details' }));
     throw new Error(error.error?.message || error.message || 'Failed to fetch order details');

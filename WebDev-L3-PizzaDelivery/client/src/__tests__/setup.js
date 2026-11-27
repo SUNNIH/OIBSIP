@@ -43,4 +43,3 @@ if (typeof window !== 'undefined') {
     value: () => {},
   });
 }
-

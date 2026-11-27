@@ -1,22 +1,56 @@
 import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import env from './env.js';
 
 let transporter = null;
+
+// ============================================
+// EMAIL TRANSPORT CONFIGURATION
+// ============================================
 
 export const getEmailTransporter = async () => {
   if (transporter) return transporter;
 
   if (env.NODE_ENV === 'test') {
-    // Use stream transport for automated tests
+    // Stream transport for automated tests
     transporter = nodemailer.createTransport({
       streamTransport: true,
       newline: 'unix',
       buffer: true,
     });
 
+  } else if (env.NODE_ENV === 'production' || env.RESEND_API_KEY) {
+    // Production email delivery via Resend HTTPS API
+    const resend = new Resend(env.RESEND_API_KEY);
+
+    transporter = {
+      async sendMail({ from, to, subject, html, text }) {
+        const { data, error } = await resend.emails.send({
+          from,
+          to,
+          subject,
+          html,
+          ...(text ? { text } : {}),
+        });
+
+        if (error) {
+          throw new Error(
+            `Resend email failed: ${error.message}`
+          );
+        }
+
+        if (!data?.id) {
+          throw new Error('Resend did not return an email ID');
+        }
+
+        return {
+          messageId: data.id,
+        };
+      },
+    };
+
   } else if (env.EMAIL_HOST === 'ethereal') {
     // Ethereal for local development
-    // Emails are captured for preview instead of being delivered
     const testAccount = await nodemailer.createTestAccount();
 
     transporter = nodemailer.createTransport({
@@ -35,22 +69,14 @@ export const getEmailTransporter = async () => {
     });
 
   } else {
-    // Production SMTP configuration
-    // Supports alternative SMTP ports for hosting platforms
-    // such as Render Free
-
+    // Custom SMTP for local development
     const securePorts = [465, 2465];
     const useImplicitTLS = securePorts.includes(env.EMAIL_PORT);
 
     transporter = nodemailer.createTransport({
       host: env.EMAIL_HOST,
       port: env.EMAIL_PORT,
-
-      // Use implicit TLS for ports 465 and 2465.
-      // Other SMTP ports use STARTTLS.
       secure: useImplicitTLS,
-
-      // Require STARTTLS when implicit TLS is not enabled.
       requireTLS: !useImplicitTLS,
 
       auth: {
@@ -58,7 +84,6 @@ export const getEmailTransporter = async () => {
         pass: env.EMAIL_PASS,
       },
 
-      // Prevent connections from hanging indefinitely
       connectionTimeout: 10000,
       greetingTimeout: 10000,
       socketTimeout: 15000,
@@ -73,12 +98,12 @@ export const getEmailTransporter = async () => {
 // ============================================
 
 export const sendVerificationEmail = async (email, token) => {
-  const transporter = await getEmailTransporter();
-
   const verificationUrl =
-    `${env.CLIENT_URL}/verify-email?token=${encodeURIComponent(token)}`;
+    `${env.CLIENT_URL.replace(/\/+$/, '')}/verify-email?token=${encodeURIComponent(token)}`;
 
   try {
+    const transporter = await getEmailTransporter();
+
     const info = await transporter.sendMail({
       from:
         env.EMAIL_FROM ||
@@ -172,14 +197,13 @@ export const sendVerificationEmail = async (email, token) => {
       `,
     });
 
-    // Show preview URL only when using Ethereal
-    // in local development
     if (
       env.NODE_ENV === 'development' &&
-      env.EMAIL_HOST === 'ethereal'
+      env.EMAIL_HOST === 'ethereal' &&
+      !env.RESEND_API_KEY
     ) {
       console.log(
-        'Verification Email Preview URL: %s',
+        'Preview URL: %s',
         nodemailer.getTestMessageUrl(info)
       );
     }
@@ -207,12 +231,12 @@ export const sendVerificationEmail = async (email, token) => {
 // ============================================
 
 export const sendPasswordResetEmail = async (email, token) => {
-  const transporter = await getEmailTransporter();
-
   const resetUrl =
-    `${env.CLIENT_URL}/reset-password?token=${encodeURIComponent(token)}`;
+    `${env.CLIENT_URL.replace(/\/+$/, '')}/reset-password?token=${encodeURIComponent(token)}`;
 
   try {
+    const transporter = await getEmailTransporter();
+
     const info = await transporter.sendMail({
       from:
         env.EMAIL_FROM ||
@@ -307,13 +331,13 @@ export const sendPasswordResetEmail = async (email, token) => {
       `,
     });
 
-    // Show preview URL only in local development
     if (
       env.NODE_ENV === 'development' &&
-      env.EMAIL_HOST === 'ethereal'
+      env.EMAIL_HOST === 'ethereal' &&
+      !env.RESEND_API_KEY
     ) {
       console.log(
-        'Password Reset Email Preview URL: %s',
+        'Preview URL: %s',
         nodemailer.getTestMessageUrl(info)
       );
     }
