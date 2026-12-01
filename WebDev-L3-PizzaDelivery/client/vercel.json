@@ -6,7 +6,7 @@
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://oibsip-api.onrender.com/uploads/:path*"
+      "destination": "https://oibsip-pizza.onrender.com/uploads/:path*"
     },
     {
       "source": "/(.*)",
